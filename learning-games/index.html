@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning Games</title>
+<style>
+  :root {
+    --bg: #fff8f0; --ink: #2d2a32; --muted: #6b6570;
+    --math: #ff7a59; --ela: #7b61ff; --science: #1fb58f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", system-ui, sans-serif;
+    background: var(--bg); color: var(--ink); padding: 24px 16px 48px;
+  }
+  header { text-align: center; margin-bottom: 28px; }
+  h1 { font-size: clamp(2rem, 6vw, 3.2rem); margin: 0 0 6px; }
+  header p { font-size: 1.2rem; color: var(--muted); margin: 0; }
+  main { max-width: 960px; margin: 0 auto; }
+  h2 {
+    font-size: 1.6rem; margin: 32px 0 12px; display: flex; align-items: center; gap: 10px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .card {
+    display: block; text-decoration: none; color: var(--ink); background: #fff;
+    border-radius: 20px; padding: 20px; border: 4px solid var(--accent);
+    box-shadow: 0 6px 0 var(--accent); transition: transform .1s, box-shadow .1s;
+  }
+  .card:hover, .card:focus-visible { transform: translateY(-3px); box-shadow: 0 9px 0 var(--accent); outline: none; }
+  .card:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--accent); }
+  .card .emoji { font-size: 3rem; line-height: 1; }
+  .card h3 { margin: 10px 0 4px; font-size: 1.35rem; }
+  .card p { margin: 0; color: var(--muted); font-size: 1rem; }
+  .math { --accent: var(--math); }
+  .ela { --accent: var(--ela); }
+  .science { --accent: var(--science); }
+  .soon {
+    border-radius: 20px; padding: 20px; border: 4px dashed #d8d2dc; color: var(--muted);
+    display: flex; align-items: center; justify-content: center; text-align: center; min-height: 150px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 Learning Games</h1>
+  <p>Pick a game and have fun!</p>
+</header>
+
+<main>
+  <!-- ===================== MATH ===================== -->
+  <h2>🔢 Math</h2>
+  <div class="grid">
+    <!-- GAME CARD: copy from here... -->
+    <a class="card math" href="math/multiplication-race/">
+      <div class="emoji">🏎️</div>
+      <h3>Multiplication Race</h3>
+      <p>How many times tables can you get in 60 seconds?</p>
+    </a>
+    <!-- ...to here. Change class to math, ela, or science. -->
+  </div>
+
+  <!-- ===================== ELA ===================== -->
+  <h2>📚 Reading &amp; Writing</h2>
+  <div class="grid">
+    <div class="soon">More games coming soon! ✨</div>
+  </div>
+
+  <!-- ===================== SCIENCE ===================== -->
+  <h2>🔬 Science</h2>
+  <div class="grid">
+    <div class="soon">More games coming soon! ✨</div>
+  </div>
+</main>
+</body>
+</html>

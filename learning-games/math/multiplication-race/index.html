@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multiplication Race</title>
+<!--
+  SAMPLE GAME — copy this file to start your own!
+  Things to change are marked with "CHANGE ME".
+-->
+<style>
+  :root { --bg: #fff8f0; --ink: #2d2a32; --accent: #ff7a59; --good: #1fb58f; --try: #ffb020; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 16px;
+  }
+  .home { align-self: flex-start; font-size: 1.2rem; text-decoration: none; color: var(--ink);
+          background: #fff; padding: 8px 14px; border-radius: 12px; border: 3px solid #e6dfe8; }
+  .screen { width: 100%; max-width: 560px; text-align: center; margin-top: 16px; }
+  h1 { font-size: clamp(2rem, 7vw, 3rem); margin: 8px 0; }
+  p { font-size: 1.25rem; }
+  .big-btn {
+    font: inherit; font-size: 1.6rem; padding: 16px 36px; border: none; border-radius: 18px;
+    background: var(--accent); color: #fff; cursor: pointer; box-shadow: 0 6px 0 #d9583a; margin: 8px;
+  }
+  .big-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #d9583a; }
+  .level { background: #fff; color: var(--ink); border: 4px solid var(--accent); box-shadow: 0 6px 0 var(--accent); font-size: 1.3rem; }
+  .level.on { background: var(--accent); color: #fff; }
+  .bar { display: flex; justify-content: space-between; font-size: 1.4rem; font-weight: bold; margin-bottom: 8px; }
+  .track { height: 18px; background: #eee3ea; border-radius: 9px; overflow: hidden; margin-bottom: 20px; }
+  .track > div { height: 100%; background: var(--accent); width: 100%; transition: width 1s linear; }
+  .question { font-size: clamp(3rem, 14vw, 5rem); font-weight: bold; margin: 10px 0 20px; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .answers button {
+    font: inherit; font-size: 2.2rem; padding: 22px 0; border-radius: 18px; cursor: pointer;
+    background: #fff; border: 4px solid #e6dfe8; box-shadow: 0 6px 0 #e6dfe8; color: var(--ink);
+  }
+  .answers button:active { transform: translateY(4px); box-shadow: 0 2px 0 #e6dfe8; }
+  .answers button.good { background: var(--good); border-color: var(--good); color: #fff; }
+  .answers button.try { background: var(--try); border-color: var(--try); color: #fff; }
+  .feedback { font-size: 1.6rem; min-height: 2.2rem; margin-top: 16px; }
+  .score-big { font-size: 5rem; font-weight: bold; color: var(--accent); margin: 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<a class="home" href="../../">🏠 Home</a>
+
+<!-- START SCREEN -->
+<section class="screen" id="start">
+  <h1>🏎️ Multiplication Race</h1>
+  <p>Answer as many as you can in <b>60 seconds</b>!</p>
+  <p>Pick your tables:</p>
+  <div id="levels"></div>
+  <br>
+  <button class="big-btn" id="go">Start! 🏁</button>
+</section>
+
+<!-- GAME SCREEN -->
+<section class="screen" id="game" hidden>
+  <div class="bar"><span>⭐ <span id="score">0</span></span><span>⏱️ <span id="time">60</span></span></div>
+  <div class="track"><div id="timebar"></div></div>
+  <div class="question" id="q"></div>
+  <div class="answers" id="answers"></div>
+  <div class="feedback" id="feedback"></div>
+</section>
+
+<!-- END SCREEN -->
+<section class="screen" id="end" hidden>
+  <h1 id="endTitle"></h1>
+  <p>You got</p>
+  <p class="score-big" id="final">0</p>
+  <p id="best"></p>
+  <button class="big-btn" id="again">Play again 🔁</button>
+</section>
+
+<script>
+// ===== CHANGE ME: game settings =====
+const GAME_SECONDS = 60;
+const LEVELS = [
+  { name: "0–5",  tables: [0, 1, 2, 3, 4, 5] },
+  { name: "2, 5, 10", tables: [2, 5, 10] },
+  { name: "6–10", tables: [6, 7, 8, 9, 10] },
+  { name: "All 0–10", tables: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+];
+const CHEERS = ["Great job! 🎉", "You got it! ⭐", "Awesome! 🚀", "Nice! 😺", "Super! 🌈"];
+const TRY_AGAIN = ["Almost! Try again 💪", "Ooh, close! 🤔", "Give it another go! 🙂"];
+// ====================================
+
+const $ = id => document.getElementById(id);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+let level = 0, score = 0, timeLeft = 0, timer = null, answer = 0, firstTry = true;
+
+// Level buttons
+LEVELS.forEach((lv, i) => {
+  const b = document.createElement("button");
+  b.className = "big-btn level" + (i === 0 ? " on" : "");
+  b.textContent = lv.name;
+  b.onclick = () => {
+    level = i;
+    document.querySelectorAll(".level").forEach(x => x.classList.remove("on"));
+    b.classList.add("on");
+  };
+  $("levels").appendChild(b);
+});
+
+function show(id) {
+  ["start", "game", "end"].forEach(s => $(s).hidden = s !== id);
+}
+
+function newQuestion() {
+  const a = pick(LEVELS[level].tables);
+  const b = Math.floor(Math.random() * 11);
+  answer = a * b;
+  firstTry = true;
+  $("q").textContent = `${a} × ${b}`;
+  $("feedback").textContent = "";
+
+  // 1 right answer + 3 close wrong answers
+  const choices = new Set([answer]);
+  const nearby = [answer + a, answer - a, answer + b, answer - b, answer + 1, answer - 1, answer + 10, answer + 2];
+  for (const n of nearby.sort(() => Math.random() - 0.5)) {
+    if (choices.size >= 4) break;
+    if (n >= 0) choices.add(n);
+  }
+  while (choices.size < 4) choices.add(Math.floor(Math.random() * 101));
+
+  $("answers").innerHTML = "";
+  [...choices].sort(() => Math.random() - 0.5).forEach(n => {
+    const btn = document.createElement("button");
+    btn.textContent = n;
+    btn.onclick = () => choose(btn, n);
+    $("answers").appendChild(btn);
+  });
+}
+
+function choose(btn, n) {
+  if (timeLeft <= 0) return;
+  if (n === answer) {
+    if (firstTry) score++;
+    $("score").textContent = score;
+    btn.classList.add("good");
+    $("feedback").textContent = pick(CHEERS);
+    setTimeout(newQuestion, 450);
+  } else {
+    firstTry = false;
+    btn.classList.add("try");
+    btn.disabled = true;
+    $("feedback").textContent = pick(TRY_AGAIN);
+  }
+}
+
+function start() {
+  score = 0; timeLeft = GAME_SECONDS;
+  $("score").textContent = 0; $("time").textContent = timeLeft;
+  $("timebar").style.transition = "none"; $("timebar").style.width = "100%";
+  show("game");
+  newQuestion();
+  requestAnimationFrame(() => { $("timebar").style.transition = ""; });
+  timer = setInterval(() => {
+    timeLeft--;
+    $("time").textContent = timeLeft;
+    $("timebar").style.width = (timeLeft / GAME_SECONDS * 100) + "%";
+    if (timeLeft <= 0) end();
+  }, 1000);
+}
+
+function end() {
+  clearInterval(timer);
+  $("final").textContent = score;
+  $("endTitle").textContent = score >= 20 ? "🏆 Champion!" : score >= 10 ? "🌟 Great racing!" : "🐱 Nice try!";
+  // Best score is saved on this device only
+  const key = "mult-race-best-" + level;
+  let best = 0;
+  try { best = Number(localStorage.getItem(key)) || 0; if (score > best) localStorage.setItem(key, score); } catch (e) {}
+  $("best").textContent = score > best ? "🎉 New best score!" : `Your best: ${best}`;
+  show("end");
+}
+
+$("go").onclick = start;
+$("again").onclick = () => show("start");
+</script>
+</body>
+</html>
