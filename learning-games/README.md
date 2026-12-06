@@ -13,6 +13,7 @@ Works on any tablet, Chromebook, or computer. No accounts, no installs.
 | Subject | Game | What it practices |
 |---|---|---|
 | Math | [Multiplication Race](math/multiplication-race/) | Times tables 0–10 |
+| ELA | [Pip's Candy Caper](ela/pips-candy-caper/) | Reading and following written clues, putting code digits in order |
 
 *(Add a row here when you add a game.)*
 
