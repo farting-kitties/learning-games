@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pip's Candy Caper</title>
+<!--
+  Pip's Candy Caper: a reading-clues mystery.
+  Read the notes around Greenhollow Center, crack the Office code,
+  and find where Pip's candy stash went.
+-->
+<style>
+/* Layout: one centered game cabinet — HUD strip, canvas, message bar, touch pad. Single night-time look by choice. */
+:root{
+  --night:#17132a; --plum:#251e3f; --pink:#ff7eb6; --mint:#7fe0c4; --cream:#fbeee0; --butter:#ffd36e;
+  --display:"Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif;
+  --body:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;font-size:14px;background:var(--night);color:var(--cream);font-family:var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;box-sizing:border-box}
+.wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.home{align-self:flex-start;font-size:1.1rem;font-weight:800;text-decoration:none;color:var(--cream);background:var(--plum);border:2px solid #3a3060;border-radius:12px;padding:6px 14px}
+.home:hover,.home:focus-visible{border-color:var(--mint);outline:none}
+.hud{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.obj{font-weight:800;font-size:15px;display:flex;gap:8px;align-items:center}
+.obj b{font-family:var(--display);font-weight:500;color:var(--mint);letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+.inv{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--plum);color:#8a80aa;border:1px solid #3a3060;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--butter);color:#3a2400;border-color:var(--butter)}
+.chip.candy{background:var(--pink);color:#3d0620;border-color:var(--pink)}
+.chip.code{background:var(--plum);color:var(--mint);border-color:var(--mint);letter-spacing:.15em}
+.stage{position:relative;border-radius:14px;overflow:hidden;border:3px solid #3a3060;background:#0d0b18}
+canvas{display:block;width:100%;height:auto;aspect-ratio:640/448;image-rendering:pixelated}
+.msg{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(23,19,42,.94);border:2px solid var(--pink);border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.45;font-weight:700}
+.msg small{display:block;color:var(--mint);font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;font-size:11px;margin-bottom:2px}
+.prompt{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--butter);color:#3a2400;font-weight:800;font-size:13px;padding:5px 12px;border-radius:999px;white-space:nowrap}
+.where{position:absolute;top:10px;left:12px;font-family:var(--display);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mint);background:rgba(23,19,42,.8);padding:4px 10px;border-radius:999px}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(13,11,24,.82);padding:16px}
+.card{max-width:460px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
+.card h1{font-family:var(--display);font-weight:700;font-size:clamp(30px,6vw,46px);line-height:1;margin:0;color:var(--pink);text-wrap:balance;text-shadow:0 4px 0 #6b1d48}
+.card p{margin:0;line-height:1.5;font-size:15px}
+.card .sub{font-family:var(--display);color:var(--mint);letter-spacing:.1em;text-transform:uppercase;font-size:12px}
+.card .keys{font-size:13px;color:#b9aed6}
+button{font:inherit}
+.big{font-family:var(--display);font-weight:700;font-size:18px;background:var(--pink);color:#3d0620;border:0;border-radius:12px;padding:10px 26px;cursor:pointer;box-shadow:0 4px 0 #a33d73}
+.big:hover{filter:brightness(1.08)}
+button:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.kp{background:#2a3340;border:3px solid #5a6570;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;width:220px}
+.kp-screen{background:#0f1a14;color:#7fe0c4;font-family:var(--display);font-size:30px;letter-spacing:.4em;text-align:center;padding:6px 0 6px .4em;border-radius:8px;font-variant-numeric:tabular-nums}
+.kp-screen.bad{color:#ff5c7a;animation:buzz .3s}
+@keyframes buzz{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.kp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kp-grid button{background:#4a5461;color:var(--cream);border:0;border-radius:8px;padding:10px 0;font-weight:800;font-size:18px;cursor:pointer}
+.kp-grid button.go{background:var(--mint);color:#0f2a22}
+.kp-grid button.clr{background:#6b2840}
+.kp-close{background:none;border:0;color:#b9aed6;cursor:pointer;font-weight:700;font-size:13px}
+.pad{display:none;justify-content:space-between;align-items:center;gap:16px;user-select:none;-webkit-user-select:none;touch-action:none}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}
+.pad button{background:var(--plum);color:var(--cream);border:2px solid #3a3060;border-radius:12px;font-size:20px;font-weight:800;touch-action:none}
+.pad button.act{width:84px;height:84px;border-radius:50%;background:var(--butter);color:#3a2400;border-color:var(--butter);font-family:var(--display);font-size:16px}
+@media (pointer:coarse){.pad{display:flex}}
+@media (prefers-reduced-motion:reduce){.big{box-shadow:none}.kp-screen.bad{animation:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <a class="home" href="../../">🏠 Home</a>
+  <div class="hud">
+    <div class="obj"><b>Goal</b><span id="objective">Search the Center for clues.</span></div>
+    <div class="inv">
+      <span class="chip code" id="chipCode">Code ____</span>
+      <span class="chip" id="chipLight">Flashlight</span>
+      <span class="chip" id="chipKey">Keycard</span>
+      <span class="chip" id="chipScrew">Screwdriver</span>
+      <span class="chip candy" id="chipCandy">Candy 0/15</span>
+    </div>
+  </div>
+  <div class="stage">
+    <canvas id="game" width="640" height="448"></canvas>
+    <div class="where" id="where">Lobby</div>
+    <div class="prompt" id="prompt" hidden></div>
+    <div class="msg" id="msg" hidden><small id="msgWho">Pip</small><span id="msgText"></span></div>
+    <div class="overlay" id="keypad" hidden>
+      <div class="kp" role="dialog" aria-label="Office door keypad">
+        <div class="kp-screen" id="kpScreen">____</div>
+        <div class="kp-grid" id="kpGrid"></div>
+        <button class="kp-close" id="kpClose">Step away (Esc)</button>
+      </div>
+    </div>
+    <div class="overlay" id="title">
+      <div class="card">
+        <span class="sub">Greenhollow Center · after hours · 12 rooms</span>
+        <h1>Pip's Candy Caper</h1>
+        <p>Pip hid a whole stash of candy somewhere in Greenhollow Center. Now it's gone. Crack the Office code, find your way through the dark Boiler Room, dodge the floor-scrubber bots, and figure out where the candy went.</p>
+        <p class="keys">Move with arrows or WASD · Search with E or Space · Bots knock candy out of your pockets · Sloppy green puddles grow and shrink, and one step in eliminates you</p>
+        <button class="big" id="startBtn">Start searching</button>
+      </div>
+    </div>
+    <div class="overlay" id="dead" hidden>
+      <div class="card">
+        <span class="sub">Oops!</span>
+        <h1>Splat!</h1>
+        <p>Pip slipped into a sloppy puddle and got gooped. You keep your clues and tools, but every loose candy rolled back to where it was.</p>
+        <button class="big" id="retryBtn">Try again from the Lobby</button>
+      </div>
+    </div>
+    <div class="overlay" id="ending" hidden>
+      <div class="card">
+        <span class="sub">Case closed</span>
+        <h1>It was in the vent!</h1>
+        <p>The stash fell off the high shelf in Storage and slid down into the air vent. Every duct in the building drains to that grate, which is why it rattled all night.</p>
+        <p id="stats"></p>
+        <button class="big" id="againBtn">Play again</button>
+      </div>
+    </div>
+  </div>
+  <div class="pad" aria-label="Touch controls">
+    <div class="dpad">
+      <span></span><button data-dir="up" aria-label="Up">▲</button><span></span>
+      <button data-dir="left" aria-label="Left">◀</button><span></span><button data-dir="right" aria-label="Right">▶</button>
+      <span></span><button data-dir="down" aria-label="Down">▼</button><span></span>
+    </div>
+    <button class="act" id="actBtn">Search</button>
+  </div>
+</div>
+
+<script>
+const cv=document.getElementById('game'),cx=cv.getContext('2d');
+const T=32,W=45,H=34,VW=640,VH=448;
+const $=id=>document.getElementById(id);
+const CANDY_TOTAL=15;
+
+const rooms=[
+ {n:'Greenhouse',x:1,y:1,c:'#35603f',c2:'#3c6b47'},
+ {n:'Storage',x:12,y:1,c:'#4f4234',c2:'#584a3b'},
+ {n:'Cafeteria',x:23,y:1,c:'#6b5a46',c2:'#d9cbb4'},
+ {n:'Kitchen',x:34,y:1,c:'#5d6a6e',c2:'#6a787c'},
+ {n:'Playroom',x:1,y:12,c:'#4c3f70',c2:'#55477b'},
+ {n:'Lobby',x:12,y:12,c:'#36496a',c2:'#3c5175'},
+ {n:'Office',x:23,y:12,c:'#434c58',c2:'#4a5461'},
+ {n:'Library',x:34,y:12,c:'#5a3a3a',c2:'#633f40'},
+ {n:'Art Room',x:1,y:23,c:'#6a5a2e',c2:'#756535'},
+ {n:'Music Room',x:12,y:23,c:'#2f5a5e',c2:'#356468'},
+ {n:'Boiler Room',x:23,y:23,c:'#3a2626',c2:'#422b2b'},
+ {n:'Security',x:34,y:23,c:'#2e3a4e',c2:'#344257'},
+].map(r=>({...r,w:10,h:10}));
+const R=n=>rooms.find(r=>r.n===n);
+let grid,F,player,objs,candies,bots,parts,msgTimer,state,ending,startTime,cam,shake,code,kpEntry,bumps,slips,clock=0;
+// Sloppy puddles: tile-center position, base radius, how much they swell, speed, phase
+const puddles=[
+ [19,16,20,10,1.6,0],[14,17,16,8,2.1,1],[4,18,20,10,1.4,2],[5,5,22,8,1.2,0],[16,6,18,10,1.8,3],
+ [31,5,18,9,1.7,1],[39,5,20,10,2.0,2],[41,17,20,10,1.5,4],[29,19,18,9,1.9,0],[8,26,18,8,1.3,2],
+ [16,29,20,10,1.6,5],[26,30,20,10,1.4,1],[31,26,16,8,2.2,3],[39,29,22,10,1.5,0],
+].map(([x,y,r,a,s,p])=>({x:x*T+16,y:y*T+16,r0:r,amp:a,sp:s,ph:p}));
+const puddleR=(p,t)=>p.r0+p.amp*Math.sin(t*p.sp+p.ph);
+
+function roomAt(tx,ty){return rooms.find(r=>tx>=r.x&&tx<r.x+r.w&&ty>=r.y&&ty<r.y+r.h)}
+function playerRoom(){return roomAt(Math.floor(player.x/T),Math.floor(player.y/T))}
+
+function build(){
+  grid=[];for(let y=0;y<H;y++)grid.push(new Array(W).fill(1));
+  for(const r of rooms)for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)grid[y][x]=0;
+  const open=[[11,16],[11,17],[16,22],[17,22],[5,11],[6,11],[5,22],[6,22],[22,27],[22,28],[33,27],[33,28],[38,22],[39,22],[38,11],[39,11],[33,5],[33,6]];
+  for(const [x,y] of open)grid[y][x]=0;
+  grid[11][16]=2;grid[11][17]=2; // storage: keycard
+  grid[16][22]=3;grid[17][22]=3; // office: keypad
+}
+
+function reset(){
+  build();
+  code=Array.from({length:4},()=>1+Math.floor(Math.random()*9));
+  F={hasKey:false,hasScrew:false,hasLight:false,officeOpen:false,digits:[false,false,false,false],knowsCode:false,knowsVent:false,ventTried:false,triedDoor:false,trail:false,done:false,screwHint:false};
+  player={x:17*T,y:19*T,dir:1,moving:false,t:0};
+  bumps=0;slips=0;$('dead').hidden=true;
+  const bot=(room,vx,vy)=>{const r=R(room);return{room:r,x:(r.x+5)*T,y:(r.y+5)*T,vx,vy,cd:0}};
+  bots=[bot('Lobby',80,58),bot('Cafeteria',-95,70),bot('Library',105,-80),bot('Music Room',-90,-100),bot('Kitchen',120,90)];
+  parts=[];shake=0;ending=null;
+  const digit=(i,text)=>function(){F.digits[i]=true;burst(this);say(text,'Code digit '+(i+1));};
+  objs=[
+   // Lobby
+   {name:'front desk',x:15,y:13,w:4,h:1,kind:'desk',solid:true,search(){F.knowsCode=true;say("A staff memo: \"Office keypad code is hidden in four places, in order: Library, Music Room, Art Room, Cafeteria. Storage keycard stays in the Office.\"",'Clue')}},
+   {name:'couch cushions',x:13,y:20,w:3,h:1,kind:'couch',solid:true,search(){say("A button, a coin, and candy crumbs. Somebody snacked here before the stash vanished.")}},
+   {name:'lobby planter',x:20,y:20,w:1,h:1,kind:'pot',solid:true,search(){say("Just a very tall fern. It looks guilty, but it isn't.")}},
+   {name:'Storage door',x:16,y:11,w:2,h:1,kind:'door',lock:2,search(){if(F.hasKey)return say("The keycard light is green. Go on in.");F.triedDoor=true;say("Locked. The reader needs a staff keycard.")}},
+   {name:'Office keypad',x:22,y:16,w:1,h:2,kind:'kpdoor',search(){if(F.officeOpen)return say("The Office door is open.");openKeypad()}},
+   // Playroom
+   {name:'toy box',x:3,y:14,w:2,h:1,kind:'toybox',solid:true,search(){F.trail=true;say("A shiny wrapper is stuck in the lid! More wrappers lead out into the Lobby, right up to the Storage door.",'Clue')}},
+   {name:'ball pit',x:7,y:17,w:3,h:3,kind:'ballpit',solid:true,search(){say("You dive in. No candy. Just balls. So many balls.")}},
+   // Greenhouse
+   {name:'potting bench',x:2,y:2,w:3,h:1,kind:'bench',solid:true,search(){F.screwHint=true;say("Seed packets and a trowel. A tag on the empty hook says: \"Screwdriver borrowed. Boiler Room toolbox.\"",'Clue')}},
+   {name:'giant flowerpot',x:7,y:6,w:2,h:2,kind:'bigpot',solid:true,search(){say("Dirt, one worm, zero candy.")}},
+   // Storage
+   {name:'boxes',x:13,y:3,w:2,h:2,kind:'boxes',solid:true,search(){say("Paper towels. Hundreds of paper towels.")}},
+   {name:'high shelf',x:19,y:5,w:2,h:3,kind:'shelf',solid:true,search(){F.knowsVent=true;say("There's a dust-free square on the top shelf, the size of a candy bag. Right below it, the vent is rattling.",'Clue')}},
+   {name:'Storage vent',x:16,y:0,w:2,h:1,kind:'vent',real:true,search(){
+     if(!F.hasScrew){F.ventTried=true;F.knowsVent=true;shake=.6;return say("The grate is screwed shut. Something rattles inside when you tap it. You need a screwdriver.",'Clue')}
+     startEnding()}},
+   // Cafeteria
+   {name:'lunch counter',x:25,y:5,w:4,h:1,kind:'counter',solid:true,search:digit(3,'')},
+   {name:'fridge',x:30,y:2,w:2,h:1,kind:'fridge',solid:true,search(){say("Cold pudding cups. Tempting, but not your stash.")}},
+   {name:'lunch table',x:27,y:8,w:2,h:1,kind:'table',solid:true,search(){say("Sticky. Very sticky. Not candy-sticky, though. Syrup.")}},
+   // Kitchen
+   {name:'stove',x:36,y:2,w:3,h:1,kind:'stove',solid:true,search(){say("Cold burners and one lonely pancake.")}},
+   {name:'pantry',x:41,y:5,w:2,h:2,kind:'pantry',solid:true,search(){say("Flour, rice, and a jar labeled DEFINITELY NOT CANDY. It's pickles.")}},
+   {name:'Kitchen vent',x:40,y:0,w:2,h:1,kind:'vent',search(){if(!F.hasScrew)return say("Screwed shut, and silent. Nothing rattles in this one.");say("You open it. Just dust and a cold draft blowing toward Storage.")}},
+   // Office
+   {name:'office desk',x:26,y:15,w:3,h:2,kind:'odesk',solid:true,search(){if(F.hasKey)return say("Paperclips and a stapler. Nothing else.");F.hasKey=true;grid[11][16]=0;grid[11][17]=0;burst(this);say("The Storage keycard! Taped to it: \"Night guard keeps the flashlight in the Security locker.\"",'Got it')}},
+   {name:'filing cabinet',x:31,y:19,w:1,h:2,kind:'files',solid:true,search(){say("Folders labeled IMPORTANT. Not candy, so not that important.")}},
+   // Library
+   {name:'bookshelf',x:35,y:13,w:4,h:1,kind:'books',solid:true,search:digit(0,'')},
+   {name:'reading table',x:37,y:18,w:3,h:1,kind:'table',solid:true,search(){say("A book called Mysteries of Air Ducts. Chapter one is just a picture of a vent.")}},
+   {name:'Library vent',x:41,y:11,w:2,h:1,kind:'vent',search(){if(!F.hasScrew)return say("Screwed shut. Quiet in there.");say("You open it. Empty. The duct slopes downhill toward Storage.")}},
+   // Art Room
+   {name:'painting',x:4,y:26,w:2,h:2,kind:'easel',solid:true,search:digit(2,'')},
+   {name:'paint shelf',x:8,y:29,w:2,h:2,kind:'paints',solid:true,search(){say("Glitter, glue, and a paint tube shaped exactly like a candy. You check. It's paint.")}},
+   // Music
+   {name:'piano',x:14,y:25,w:3,h:2,kind:'piano',solid:true,search:digit(1,'')},
+   {name:'drum kit',x:19,y:29,w:2,h:2,kind:'drums',solid:true,search(){say("BA-DUM-TSS. No candy in the bass drum.")}},
+   // Boiler Room (dark)
+   {name:'boiler',x:25,y:25,w:3,h:3,kind:'boiler',solid:true,dark:true,search(){say("It hums and clanks. Hot. Definitely no candy in there.")}},
+   {name:'toolbox',x:30,y:30,w:2,h:1,kind:'toolbox',solid:true,dark:true,search(){if(F.hasScrew)return say("Wrenches and tape. You already have the screwdriver.");F.hasScrew=true;burst(this);say("The screwdriver! Now you can open a vent.",'Got it')}},
+   {name:'duct diagram',x:29,y:22,w:2,h:1,kind:'diagram',dark:true,search(){F.knowsVent=true;say("A diagram of the air ducts. Every vent in the building slopes down into one spot: the Storage room grate.",'Clue')}},
+   // Security
+   {name:'camera monitors',x:36,y:24,w:4,h:1,kind:'monitors',solid:true,search(){F.knowsVent=true;say("Last night's footage, 2:14 AM: a bag tips off the top shelf in Storage and drops out of frame, right where the vent is.",'Clue')}},
+   {name:'guard locker',x:42,y:26,w:1,h:2,kind:'locker',solid:true,search(){if(F.hasLight)return say("An empty locker and a spare sock.");F.hasLight=true;burst(this);say("A flashlight! Now the Boiler Room won't be pitch black.",'Got it')}},
+  ];
+  // fill digit text now that code exists
+  const dt=[
+    ()=>"A bookmark sticks out of a dusty book: \"Office code, first digit: "+code[0]+".\"",
+    ()=>"One piano key is sticky. Taped under the lid: \"Second digit is "+code[1]+".\"",
+    ()=>"The painting is titled \""+code[2]+" Bananas.\" Someone scribbled \"third digit\" on the frame.",
+    ()=>"Today's special is Combo #"+code[3]+". Someone circled it and wrote \"last digit of the Office code.\"",
+  ];
+  const digitObjs=[objs.find(o=>o.name==='bookshelf'),objs.find(o=>o.name==='piano'),objs.find(o=>o.name==='painting'),objs.find(o=>o.name==='lunch counter')];
+  digitObjs.forEach((o,i)=>{o.search=function(){const first=!F.digits[i];F.digits[i]=true;if(first)burst(this);say(dt[i](),'Code digit '+(i+1))}});
+
+  const spots=[[3,8],[9,3],[14,8],[20,2],[31,8],[24,3],[37,8],[42,2],[2,20],[9,13],[20,14],[24,20],[42,14],[36,20],[3,31],[13,31],[24,31],[42,31],[30,24]];
+  candies=[];
+  for(const [sx,sy] of spots){
+    if(candies.length>=CANDY_TOTAL)break;
+    let px=sx*T+16,py=sy*T+16;
+    if(blocked(px,py,12))continue;
+    if(puddles.some(p=>Math.hypot(p.x-px,p.y-py)<p.r0+p.amp+14))continue;
+    candies.push({x:px,y:py,got:false,ph:Math.random()*6});
+  }
+  state='title';startTime=0;cam={x:0,y:0};
+  hideMsg();closeKeypad(true);updateHud();
+  $('ending').hidden=true;
+}
+
+const trail=[[10,16.5],[12,16],[13,15],[14,14],[14.5,12.5],[16,12],[16.5,11.2],[17,9],[17,6],[17,3]];
+
+function say(text,who='Pip'){
+  $('msgWho').textContent=who;$('msgText').textContent=text;$('msg').hidden=false;
+  clearTimeout(msgTimer);msgTimer=setTimeout(hideMsg,Math.max(3800,text.length*60));
+  updateHud();
+}
+function hideMsg(){$('msg').hidden=true}
+
+function objective(){
+  if(F.done)return'Candy recovered!';
+  const nd=F.digits.filter(Boolean).length;
+  if(F.hasScrew&&F.hasKey)return F.knowsVent?'Open the rattling vent in Storage.':'You can open vents now. Which one hides the candy?';
+  if(F.hasKey&&!F.hasScrew){
+    if(!F.hasLight)return'Get a flashlight from Security, then find a screwdriver.';
+    return F.screwHint?'Grab the screwdriver from the Boiler Room toolbox.':'Find a screwdriver. Try the Boiler Room.';
+  }
+  if(F.officeOpen)return'Search the Office for the Storage keycard.';
+  if(nd===4)return'You have the full code. Use the Office keypad off the Lobby.';
+  if(F.knowsCode)return'Find the code digits: Library, Music, Art, Cafeteria.';
+  if(F.triedDoor)return'Storage is locked. Find out where the keycard is.';
+  return'Search the Center for clues.';
+}
+function updateHud(){
+  $('objective').textContent=objective();
+  $('chipKey').classList.toggle('on',F.hasKey);
+  $('chipScrew').classList.toggle('on',F.hasScrew);
+  $('chipLight').classList.toggle('on',F.hasLight);
+  $('chipCode').textContent='Code '+code.map((d,i)=>F.digits[i]?d:'_').join('');
+  $('chipCandy').textContent='Candy '+candies.filter(c=>c.got).length+'/'+candies.length;
+}
+
+function burst(o){
+  const cx0=(o.x+o.w/2)*T,cy0=(o.y+o.h/2)*T;
+  for(let i=0;i<18;i++)parts.push({x:cx0,y:cy0,vx:(Math.random()-.5)*200,vy:(Math.random()-.5)*200,life:.8,c:['#ffd36e','#ff7eb6','#7fe0c4'][i%3]});
+}
+
+// ----- keypad -----
+const kpKeys=['1','2','3','4','5','6','7','8','9','C','0','OK'];
+$('kpGrid').innerHTML=kpKeys.map(k=>`<button type="button" data-k="${k}" class="${k==='OK'?'go':k==='C'?'clr':''}">${k}</button>`).join('');
+$('kpGrid').addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k)kpPress(k)});
+$('kpClose').onclick=()=>closeKeypad();
+function openKeypad(){state='keypad';kpEntry='';renderKp();$('keypad').hidden=false;hideMsg();$('prompt').hidden=true;for(const k in held)held[k]=false}
+function closeKeypad(silent){$('keypad').hidden=true;if(!silent&&state==='keypad')state='play'}
+function renderKp(){$('kpScreen').textContent=(kpEntry+'____').slice(0,4);$('kpScreen').classList.remove('bad')}
+function kpPress(k){
+  if(k==='C'){kpEntry='';return renderKp()}
+  if(k==='OK'){
+    if(kpEntry===code.join('')){F.officeOpen=true;grid[16][22]=0;grid[17][22]=0;closeKeypad();burst(objs.find(o=>o.kind==='kpdoor'));say("Beep! The Office door unlocks.",'Keypad');return}
+    kpEntry='';renderKp();void $('kpScreen').offsetWidth;$('kpScreen').classList.add('bad');$('kpScreen').textContent='TRY';return;
+  }
+  if(kpEntry.length<4){kpEntry+=k;renderKp()}
+}
+
+// ----- collision -----
+function solidTile(tx,ty){if(tx<0||ty<0||tx>=W||ty>=H)return true;const g=grid[ty][tx];return g!==0}
+function blocked(x,y,r=10){
+  const pts=[[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]];
+  for(const [px,py] of pts)if(solidTile(Math.floor(px/T),Math.floor(py/T)))return true;
+  for(const o of objs){if(!o.solid)continue;
+    if(x+r>o.x*T+3&&x-r<(o.x+o.w)*T-3&&y+r>o.y*T+6&&y-r<(o.y+o.h)*T-2)return true}
+  return false;
+}
+function tryMove(dx,dy){
+  if(!blocked(player.x+dx,player.y))player.x+=dx;
+  if(!blocked(player.x,player.y+dy))player.y+=dy;
+}
+function nearest(){
+  let best=null,bd=26;
+  for(const o of objs){
+    const qx=Math.max(o.x*T,Math.min(player.x,(o.x+o.w)*T)),qy=Math.max(o.y*T,Math.min(player.y,(o.y+o.h)*T));
+    const d=Math.hypot(player.x-qx,player.y-qy);
+    if(d<bd){bd=d;best=o}
+  }
+  return best;
+}
+
+// ----- input -----
+const held={up:false,down:false,left:false,right:false};
+const keymap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{
+  if(state==='keypad'){
+    const m=e.code.match(/^(?:Digit|Numpad)(\d)$/);
+    if(m&&m[1]!=='0'||m&&m[1]==='0'){kpPress(m[1]);e.preventDefault();return}
+    if(e.code==='Backspace'){kpEntry=kpEntry.slice(0,-1);renderKp();e.preventDefault();return}
+    if(e.code==='Enter'||e.code==='NumpadEnter'){kpPress('OK');e.preventDefault();return}
+    if(e.code==='Escape'){closeKeypad();return}
+    return;
+  }
+  if(keymap[e.code]){held[keymap[e.code]]=true;if(state==='play')e.preventDefault()}
+  if(['KeyE','Space','Enter'].includes(e.code)&&state==='play'){e.preventDefault();act()}
+});
+addEventListener('keyup',e=>{if(keymap[e.code])held[keymap[e.code]]=false});
+addEventListener('blur',()=>{for(const k in held)held[k]=false});
+document.querySelectorAll('.dpad button').forEach(b=>{
+  const d=b.dataset.dir;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(state!=='play')return;held[d]=true;b.setPointerCapture(e.pointerId)});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>held[d]=false));
+});
+$('actBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='play')act()});
+function act(){
+  const o=nearest();
+  if(!o){if(!$('msg').hidden)hideMsg();return}
+  const pr=playerRoom();
+  if(o.dark&&!F.hasLight)return say("It's pitch black in here. You can't find anything without a light.");
+  o.search();
+}
+function begin(line){$('title').hidden=true;state='play';startTime=performance.now();say(line)}
+$('startBtn').onclick=()=>begin("My candy stash is GONE! I hid it right here in the Center. Somebody, or something, moved it. Time to search every room.");
+$('againBtn').onclick=()=>{reset();begin("Round two. New night, new Office code, same missing stash.")};
+$('retryBtn').onclick=()=>{
+  player.x=17*T;player.y=19*T;player.moving=false;for(const k in held)held[k]=false;
+  $('dead').hidden=true;state='play';
+  say("Okay. Deep breath. Watch where you step this time.");
+};
+function eliminate(p){
+  state='dead';slips++;shake=.5;hideMsg();$('prompt').hidden=true;
+  for(const c of candies)c.got=false;updateHud();
+  for(let i=0;i<30;i++)parts.push({x:player.x,y:player.y,vx:(Math.random()-.5)*260,vy:-Math.random()*240,life:1,c:['#8fd14f','#5e9e2e','#c4f07a'][i%3]});
+  setTimeout(()=>{if(state==='dead')$('dead').hidden=false},700);
+}
+
+function startEnding(){
+  F.done=true;state='ending';hideMsg();updateHud();
+  ending={t:0,grateY:0,grateVy:0,spill:[]};
+  say("You unscrew the grate and it clatters to the floor...");
+}
+
+// ----- update -----
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
+  if(state==='play')update(dt);
+  if(state==='play'||state==='keypad'||state==='title')updateBots(dt);
+  if(state==='ending')updateEnding(dt);
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=240*dt;p.life-=dt}
+  parts=parts.filter(p=>p.life>0);
+  if(shake>0)shake-=dt;
+  draw(now/1000);
+  requestAnimationFrame(loop);
+}
+function updateBots(dt){
+  for(const b of bots){
+    const r=b.room,minx=(r.x+.6)*T,maxx=(r.x+r.w-.6)*T,miny=(r.y+.8)*T,maxy=(r.y+r.h-.6)*T;
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+    if(b.x<minx||b.x>maxx){b.vx*=-1;b.x=Math.max(minx,Math.min(maxx,b.x))}
+    if(b.y<miny||b.y>maxy){b.vy*=-1;b.y=Math.max(miny,Math.min(maxy,b.y))}
+    b.cd-=dt;
+    if(state!=='play')continue;
+    const bd=Math.hypot(player.x-b.x,player.y-b.y);
+    if(bd<24&&b.cd<=0){
+      b.cd=1.5;shake=.3;bumps++;
+      const nx=(player.x-b.x)/(bd||1),ny=(player.y-b.y)/(bd||1);
+      for(let i=0;i<10;i++)tryMove(nx*5,ny*5);
+      const got=candies.filter(c=>c.got);
+      if(got.length){const c=got[Math.floor(Math.random()*got.length)];c.got=false;updateHud();
+        say("Bonk! A floor-scrubber bot knocked a candy out of your pocket. It rolled back where you found it.")}
+      else say("Bonk! A floor-scrubber bot bumped you. Lucky your pockets were empty.");
+    }
+  }
+}
+function update(dt){
+  let dx=(held.right?1:0)-(held.left?1:0),dy=(held.down?1:0)-(held.up?1:0);
+  player.moving=!!(dx||dy);
+  if(dx&&dy){dx*=.7071;dy*=.7071}
+  if(dx)player.dir=dx>0?1:-1;
+  tryMove(dx*150*dt,dy*150*dt);
+  if(player.moving)player.t+=dt;
+  for(const p of puddles)if(Math.hypot(p.x-player.x,p.y-player.y)<puddleR(p,clock)-6){eliminate(p);return}
+  for(const c of candies)if(!c.got&&Math.hypot(c.x-player.x,c.y-player.y)<20){
+    c.got=true;for(let i=0;i<10;i++)parts.push({x:c.x,y:c.y,vx:(Math.random()-.5)*160,vy:-Math.random()*160,life:.6,c:'#ff7eb6'});
+    updateHud();
+    if(candies.filter(k=>k.got).length===1)say("A loose candy! It must have fallen out of the stash. Keep them away from the bots.");
+  }
+  const pr=playerRoom();$('where').textContent=pr?pr.n:'Hallway';
+  const o=nearest();
+  if(o){$('prompt').hidden=false;$('prompt').textContent=(matchMedia('(pointer:coarse)').matches?'Tap Search: ':'E: search ')+o.name}
+  else $('prompt').hidden=true;
+}
+function updateEnding(dt){
+  const e=ending;e.t+=dt;$('prompt').hidden=true;
+  e.grateVy+=500*dt;e.grateY=Math.min(e.grateY+e.grateVy*dt,1.2*T);
+  if(e.t>.5&&e.t<2.6&&Math.random()<.7)
+    e.spill.push({x:17*T+(Math.random()-.5)*30,y:.9*T,vx:(Math.random()-.5)*220,vy:Math.random()*-60,c:['#ff7eb6','#ffd36e','#7fe0c4','#ff9f5a','#b28dff'][Math.floor(Math.random()*5)],r:Math.random()*6,rest:false});
+  for(const s of e.spill){if(s.rest)continue;s.vy+=520*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;
+    const floor=2.4*T+((s.x*7)%28);
+    if(s.y>floor){s.y=floor;s.vy*=-.35;s.vx*=.6;if(Math.abs(s.vy)<30)s.rest=true}}
+  if(e.t>1.2&&e.t-dt<=1.2)say("Candy pours out of the vent like a waterfall. Your whole stash! It was stuck in the vent all along.");
+  if(e.t>3.4&&$('ending').hidden){
+    const secs=Math.round((performance.now()-startTime)/1000);
+    const n=candies.filter(c=>c.got).length;
+    $('stats').textContent='Solved in '+Math.floor(secs/60)+'m '+(secs%60)+'s · loose candy: '+n+'/'+candies.length+' · bot bonks: '+bumps+' · puddle splats: '+slips;
+    $('ending').hidden=false;hideMsg();
+  }
+}
+
+// ----- drawing -----
+function draw(t){
+  let tx=player.x,ty=player.y;
+  if(state==='ending'){tx=17*T;ty=3*T}
+  if(state==='title'){tx=22*T+Math.sin(t*.2)*400;ty=17*T+Math.cos(t*.15)*260}
+  const target={x:Math.max(0,Math.min(W*T-VW,tx-VW/2)),y:Math.max(0,Math.min(H*T-VH,ty-VH/2))};
+  cam.x+=(target.x-cam.x)*.12;cam.y+=(target.y-cam.y)*.12;
+  cx.save();
+  cx.fillStyle='#0d0b18';cx.fillRect(0,0,VW,VH);
+  const sx=shake>0?(Math.random()-.5)*6:0;
+  cx.translate(-Math.round(cam.x)+sx,-Math.round(cam.y));
+  const x0=Math.floor(cam.x/T)-1,y0=Math.floor(cam.y/T)-1,x1=x0+VW/T+3,y1=y0+VH/T+3;
+  for(let y=Math.max(0,y0);y<Math.min(H,y1);y++)for(let x=Math.max(0,x0);x<Math.min(W,x1);x++){
+    const g=grid[y][x],px=x*T,py=y*T;
+    if(g===1){
+      cx.fillStyle='#241f36';cx.fillRect(px,py,T,T);
+      if(y+1<H&&grid[y+1][x]!==1){cx.fillStyle='#3a3157';cx.fillRect(px,py+T-12,T,12);cx.fillStyle='#4a4070';cx.fillRect(px,py+T-12,T,2)}
+    }else{
+      const r=roomAt(x,y);
+      if(!r){cx.fillStyle='#3a3350';cx.fillRect(px,py,T,T);continue}
+      cx.fillStyle=(x+y)%2?r.c:r.c2;cx.fillRect(px,py,T,T);
+      if(r.n!=='Cafeteria'){cx.fillStyle='rgba(0,0,0,.08)';cx.fillRect(px,py,T,1);cx.fillRect(px,py,1,T)}
+    }
+  }
+  cx.font='600 13px Fredoka, sans-serif';cx.fillStyle='rgba(251,238,224,.35)';
+  for(const r of rooms)cx.fillText(r.n.toUpperCase(),r.x*T+10,(r.y+r.h)*T-10);
+  if(F.trail)for(const [x,y] of trail){const k=Math.floor(x*13+y*7)%3;cx.save();cx.translate(x*T+16,y*T+16);cx.rotate(k);cx.fillStyle=['#ffd36e','#ff7eb6','#7fe0c4'][k];cx.globalAlpha=.6+.3*Math.sin(t*3+x);cx.fillRect(-5,-3,10,6);cx.restore()}
+  for(const p of puddles)drawPuddle(p,clock);
+  const sorted=[...objs].sort((a,b)=>(a.y+a.h)-(b.y+b.h));
+  for(const o of sorted)drawObj(o,t);
+  for(const c of candies)if(!c.got)drawCandy(c.x,c.y+Math.sin(t*3+c.ph)*2,'#ff7eb6',t+c.ph);
+  for(const b of bots)drawBot(b,t);
+  if(state!=='dead')drawPip(player.x,player.y,t);
+  if(ending)for(const s of ending.spill)drawCandy(s.x,s.y,s.c,s.r);
+  for(const p of parts){cx.globalAlpha=Math.max(0,p.life*1.5);cx.fillStyle=p.c;cx.fillRect(p.x-2,p.y-2,4,4)}
+  cx.globalAlpha=1;
+  drawDark(t);
+  cx.restore();
+  const gr=cx.createRadialGradient(VW/2,VH/2,VH*.35,VW/2,VH/2,VH*.85);
+  gr.addColorStop(0,'rgba(13,11,24,0)');gr.addColorStop(1,'rgba(13,11,24,.55)');
+  cx.fillStyle=gr;cx.fillRect(0,0,VW,VH);
+}
+function drawDark(t){
+  const b=R('Boiler Room'),x=b.x*T,y=b.y*T-T,w=b.w*T,h=(b.h+1)*T;
+  const inside=playerRoom()===b;
+  const rad=(F.hasLight?120:38)+Math.sin(t*9)*(F.hasLight?2:1);
+  cx.save();cx.beginPath();cx.rect(x,y,w,h);
+  if(inside)cx.arc(player.x,player.y,rad,0,Math.PI*2);
+  cx.fillStyle='rgba(4,3,10,.97)';cx.fill('evenodd');
+  if(inside){
+    cx.beginPath();cx.rect(x,y,w,h);cx.clip();
+    const g=cx.createRadialGradient(player.x,player.y,rad*.55,player.x,player.y,rad);
+    g.addColorStop(0,'rgba(4,3,10,0)');g.addColorStop(1,'rgba(4,3,10,.9)');
+    cx.fillStyle=g;cx.beginPath();cx.arc(player.x,player.y,rad+1,0,7);cx.fill();
+  }
+  cx.restore();
+}
+
+function drawPuddle(p,t){
+  const r=puddleR(p,t),n=16;
+  const blob=(scale,fill)=>{cx.beginPath();for(let i=0;i<=n;i++){const a=i/n*Math.PI*2,k=1+.13*Math.sin(a*3+t*2+p.ph)+.07*Math.sin(a*5-t*3);
+    const px=p.x+Math.cos(a)*r*k*scale,py=p.y+Math.sin(a)*r*k*scale*.75;i?cx.lineTo(px,py):cx.moveTo(px,py)}cx.closePath();cx.fillStyle=fill;cx.fill()};
+  blob(1.12,'rgba(40,70,20,.45)');
+  blob(1,'#6fae37');
+  blob(.7,'#8fd14f');
+  cx.fillStyle='rgba(230,255,190,.55)';cx.beginPath();cx.ellipse(p.x-r*.3,p.y-r*.25,r*.22,r*.1,-.4,0,7);cx.fill();
+  for(let i=0;i<3;i++){const ph=(t*.8+i/3+p.ph)%1;cx.globalAlpha=1-ph;cx.strokeStyle='#c4f07a';cx.lineWidth=1.5;
+    cx.beginPath();cx.arc(p.x+Math.cos(i*2.1+p.ph)*r*.4,p.y+Math.sin(i*2.1+p.ph)*r*.3,2+ph*4,0,7);cx.stroke()}
+  cx.globalAlpha=1;
+}
+function rr(x,y,w,h,r,fill){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h);cx.fillStyle=fill;cx.fill()}
+function drawObj(o,t){
+  const x=o.x*T,y=o.y*T,w=o.w*T,h=o.h*T;
+  cx.fillStyle='rgba(0,0,0,.25)';if(o.solid)cx.fillRect(x+4,y+h-4,w-8,8);
+  switch(o.kind){
+    case'desk':rr(x+2,y+4,w-4,h-2,6,'#8a5a3c');rr(x+2,y+4,w-4,8,6,'#a8724e');rr(x+w/2-6,y+8,12,8,2,'#ffd36e');break;
+    case'couch':rr(x,y-4,w,h+4,8,'#b04a6a');for(let i=0;i<3;i++)rr(x+4+i*w/3,y+4,w/3-8,h-8,5,'#c95d80');break;
+    case'pot':rr(x+6,y+14,w-12,h-14,4,'#b5643c');cx.fillStyle='#4f9a5c';for(let i=0;i<5;i++){cx.beginPath();cx.ellipse(x+16+(i-2)*5,y+8,4,12,(i-2)*.35,0,7);cx.fill()}break;
+    case'toybox':rr(x+2,y,w-4,h,5,'#e0a43a');rr(x+2,y,w-4,8,5,'#f2c15a');cx.fillStyle='#ff7eb6';cx.fillRect(x+w/2-4,y+12,8,8);break;
+    case'ballpit':rr(x,y,w,h,14,'#2c86b8');{const cs=['#ff7eb6','#ffd36e','#7fe0c4','#ff9f5a','#b28dff'];for(let i=0;i<40;i++){cx.fillStyle=cs[i%5];cx.beginPath();cx.arc(x+10+(i*37)%(w-20),y+10+(i*53)%(h-20),6,0,7);cx.fill()}}break;
+    case'bench':rr(x,y+4,w,h-4,4,'#7a5a3a');cx.fillStyle='#c9b48a';cx.fillRect(x+8,y+8,14,10);cx.fillStyle='#e6d8b0';cx.fillRect(x+30,y+7,12,12);cx.fillStyle='#3a2a1a';cx.fillRect(x+64,y+6,3,6);break;
+    case'bigpot':rr(x+6,y+20,w-12,h-20,8,'#c06a3e');cx.fillStyle='#3e8a4e';for(let i=0;i<7;i++){cx.beginPath();cx.ellipse(x+32+(i-3)*7,y+16,6,20,(i-3)*.3,0,7);cx.fill()}cx.fillStyle='#ff9fc8';cx.beginPath();cx.arc(x+32,y+4,6,0,7);cx.fill();break;
+    case'fridge':rr(x+4,y-14,w-8,h+14,6,'#cfd8e0');cx.fillStyle='#9aa6b0';cx.fillRect(x+4,y+2,w-8,2);cx.fillRect(x+w-16,y-8,3,8);break;
+    case'counter':rr(x,y+2,w,h,4,'#9a8a7a');rr(x,y+2,w,8,4,'#c8b8a4');cx.fillStyle='#fbeee0';cx.fillRect(x+90,y+4,14,10);break;
+    case'table':rr(x+2,y+4,w-4,h-6,6,'#8a6a4a');rr(x+2,y+4,w-4,6,6,'#a8845e');break;
+    case'stove':rr(x,y,w,h,4,'#3e4448');cx.fillStyle='#22272a';for(let i=0;i<3;i++){cx.beginPath();cx.arc(x+16+i*32,y+14,9,0,7);cx.fill()}cx.fillStyle='#e8b35a';cx.beginPath();cx.ellipse(x+80,y+14,7,5,0,0,7);cx.fill();break;
+    case'pantry':rr(x+2,y-8,w-4,h+8,4,'#9a7a54');cx.fillStyle='#7a5c3c';cx.fillRect(x+w/2-1,y-6,2,h+4);break;
+    case'odesk':rr(x,y+6,w,h-6,6,'#5c4a3c');rr(x,y+6,w,12,6,'#7a6250');cx.fillStyle='#2a3340';cx.fillRect(x+12,y-4,26,18);cx.fillStyle='#7fe0c4';cx.fillRect(x+15,y-1,20,12);if(!F.hasKey){cx.fillStyle='#ffd36e';cx.fillRect(x+60,y+10,14,9)}break;
+    case'files':rr(x+2,y-10,w-4,h+10,4,'#7b8794');cx.fillStyle='#5a6570';for(let i=0;i<3;i++)cx.fillRect(x+6,y-4+i*20,w-12,2);break;
+    case'books':rr(x,y-12,w,h+12,3,'#4a2e22');{const cs=['#c94c4c','#4c8ac9','#e0b64a','#5aa86a','#9a6ac9'];for(let i=0;i<14;i++){cx.fillStyle=cs[i%5];cx.fillRect(x+4+i*9,y-8+(i%3),7,h+2-(i%3))}}break;
+    case'easel':cx.fillStyle='#7a5a3a';cx.fillRect(x+12,y+10,4,h-10);cx.fillRect(x+w-16,y+10,4,h-10);rr(x+4,y,w-8,h-22,3,'#fbeee0');cx.fillStyle='#ffd36e';cx.beginPath();cx.ellipse(x+w/2,y+20,14,7,-.4,0,7);cx.fill();break;
+    case'paints':rr(x,y,w,h,4,'#5a4a3a');{const cs=['#ff5c7a','#7fe0c4','#ffd36e','#b28dff'];for(let i=0;i<8;i++){cx.fillStyle=cs[i%4];cx.fillRect(x+6+(i%4)*14,y+8+Math.floor(i/4)*26,10,16)}}break;
+    case'piano':rr(x,y-6,w,h+6,6,'#1e1a22');cx.fillStyle='#fbeee0';cx.fillRect(x+6,y+h-20,w-12,14);cx.fillStyle='#1e1a22';for(let i=0;i<12;i++)if(i%7!==2&&i%7!==6)cx.fillRect(x+12+i*7,y+h-20,4,8);break;
+    case'drums':cx.fillStyle='#c94c4c';cx.beginPath();cx.arc(x+w/2,y+h/2+6,20,0,7);cx.fill();cx.fillStyle='#fbeee0';cx.beginPath();cx.arc(x+w/2,y+h/2+6,15,0,7);cx.fill();cx.fillStyle='#e0b64a';cx.beginPath();cx.ellipse(x+12,y+12,10,4,0,0,7);cx.fill();break;
+    case'boiler':rr(x+4,y-10,w-8,h+10,14,'#7a4a3a');cx.fillStyle='#ff8a3a';cx.fillRect(x+w/2-14,y+h-30,28,10+Math.sin(t*8)*2);cx.fillStyle='#5a3a2e';cx.fillRect(x+w/2-4,y-24,8,20);break;
+    case'toolbox':rr(x+4,y+6,w-8,h-6,4,'#c94c4c');cx.fillStyle='#8a2e2e';cx.fillRect(x+w/2-10,y+2,20,5);break;
+    case'diagram':rr(x+6,y+6,w-12,h-10,2,'#d8e4f0');cx.strokeStyle='#4c8ac9';cx.lineWidth=2;cx.beginPath();cx.moveTo(x+12,y+12);cx.lineTo(x+30,y+20);cx.lineTo(x+52,y+12);cx.moveTo(x+30,y+20);cx.lineTo(x+30,y+26);cx.stroke();break;
+    case'monitors':rr(x,y+6,w,h-6,4,'#2a2f38');for(let i=0;i<4;i++){cx.fillStyle='#1a1f26';cx.fillRect(x+4+i*31,y-14,27,20);cx.fillStyle=i===1&&Math.sin(t*4)>0?'#7fe0c4':'#3a6a5e';cx.fillRect(x+6+i*31,y-12,23,16)}break;
+    case'locker':rr(x+2,y-12,w-4,h+12,3,'#5a7a9a');cx.fillStyle='#3a5a7a';cx.fillRect(x+8,y-4,w-16,3);cx.fillRect(x+8,y+2,w-16,3);break;
+    case'door':{cx.fillStyle=F.hasKey?'rgba(127,224,196,.25)':'#6b2840';cx.fillRect(x,y,w,h);if(!F.hasKey){cx.fillStyle='#ff5c7a';cx.fillRect(x,y+h/2-2,w,4)}cx.fillStyle=F.hasKey?'#7fe0c4':'#ff5c7a';cx.beginPath();cx.arc(x+w+4,y+6,3,0,7);cx.fill()}break;
+    case'kpdoor':{cx.fillStyle=F.officeOpen?'rgba(127,224,196,.25)':'#3a4a5a';cx.fillRect(x,y,w,h);if(!F.officeOpen){cx.fillStyle='#ffd36e';cx.fillRect(x+w/2-2,y,4,h)}rr(x+4,y-14,24,12,3,'#2a3340');cx.fillStyle=F.officeOpen?'#7fe0c4':'#ff5c7a';cx.fillRect(x+8,y-11,16,6)}break;
+    case'vent':{
+      const rattle=o.real&&(F.knowsVent||F.ventTried)&&!F.done?Math.sin(t*30)*(Math.sin(t*1.7)>.4?1.5:0):0;
+      const gy=o.real&&ending?ending.grateY:0;
+      cx.fillStyle='#120f1f';cx.fillRect(x+10,y+12,w-20,18);
+      if(o.real&&ending){cx.fillStyle='#ff7eb6';cx.fillRect(x+14,y+16,w-28,10)}
+      cx.save();cx.translate(rattle,gy);
+      rr(x+8,y+10,w-16,22,3,'#8f95a8');cx.fillStyle='#4f5468';for(let i=0;i<5;i++)cx.fillRect(x+14,y+14+i*4,w-28,2);
+      cx.fillStyle='#c8ccd8';for(const [a,b] of [[x+11,y+13],[x+w-13,y+13],[x+11,y+29],[x+w-13,y+29]])cx.fillRect(a,b,2,2);
+      cx.restore();
+      if(o.real&&!F.done&&Math.sin(t*1.7)>.4){cx.font='700 11px Nunito, sans-serif';cx.fillStyle='#ffd36e';cx.fillText('rattle rattle',x+12,y+46)}
+    }break;
+  }
+}
+function drawCandy(x,y,c,r){
+  cx.save();cx.translate(x,y);cx.rotate(Math.sin(r)*.4);
+  cx.fillStyle=c;cx.beginPath();cx.moveTo(-6,0);cx.lineTo(-11,-5);cx.lineTo(-11,5);cx.closePath();cx.fill();
+  cx.beginPath();cx.moveTo(6,0);cx.lineTo(11,-5);cx.lineTo(11,5);cx.closePath();cx.fill();
+  cx.beginPath();cx.arc(0,0,6,0,7);cx.fill();
+  cx.fillStyle='rgba(255,255,255,.6)';cx.fillRect(-2,-4,3,2);
+  cx.restore();
+}
+function drawBot(b,t){
+  const x=b.x,y=b.y;
+  cx.fillStyle='rgba(0,0,0,.3)';cx.beginPath();cx.ellipse(x,y+10,15,5,0,0,7);cx.fill();
+  cx.fillStyle='#9aa3b8';cx.beginPath();cx.ellipse(x,y+2,15,11,0,0,7);cx.fill();
+  cx.fillStyle='#c5cbe0';cx.beginPath();cx.ellipse(x,y-1,12,8,0,0,7);cx.fill();
+  cx.fillStyle=Math.sin(t*6)>0?'#ff5c7a':'#7fe0c4';cx.beginPath();cx.arc(x,y-2,3,0,7);cx.fill();
+  cx.strokeStyle='rgba(127,224,196,.5)';cx.lineWidth=2;cx.beginPath();cx.arc(x,y+6,17,.3+t*5,1.3+t*5);cx.stroke();
+}
+function drawPip(x,y,t){
+  const bob=player.moving?Math.abs(Math.sin(player.t*12))*3:Math.sin(t*2)*1;
+  const d=player.dir;
+  cx.fillStyle='rgba(0,0,0,.3)';cx.beginPath();cx.ellipse(x,y+12,12,4,0,0,7);cx.fill();
+  cx.fillStyle='#c2407e';
+  const step=player.moving?Math.sin(player.t*12)*3:0;
+  cx.beginPath();cx.ellipse(x-6,y+11+step*.3,4,3,0,0,7);cx.fill();
+  cx.beginPath();cx.ellipse(x+6,y+11-step*.3,4,3,0,0,7);cx.fill();
+  const by=y-bob;
+  cx.fillStyle='#ff7eb6';
+  cx.beginPath();cx.moveTo(x-13,by+9);cx.quadraticCurveTo(x-14,by-14,x,by-16);cx.quadraticCurveTo(x+14,by-14,x+13,by+9);cx.quadraticCurveTo(x,by+13,x-13,by+9);cx.fill();
+  cx.fillStyle='rgba(255,255,255,.7)';
+  for(const [a,b] of [[-7,-8],[5,-11],[8,2],[-9,4],[0,6]])cx.fillRect(x+a,by+b,2,2);
+  cx.fillStyle='#7fe0c4';cx.beginPath();cx.ellipse(x+3,by-19,6,3,-.5,0,7);cx.fill();
+  cx.strokeStyle='#4fb89a';cx.lineWidth=2;cx.beginPath();cx.moveTo(x,by-15);cx.lineTo(x+1,by-19);cx.stroke();
+  const fx=x+d*3;
+  cx.fillStyle='#2a0f22';
+  cx.beginPath();cx.ellipse(fx-5,by-3,2.5,3.5,0,0,7);cx.fill();
+  cx.beginPath();cx.ellipse(fx+5,by-3,2.5,3.5,0,0,7);cx.fill();
+  cx.fillStyle='#fff';cx.fillRect(fx-5,by-5,1.5,1.5);cx.fillRect(fx+5,by-5,1.5,1.5);
+  cx.strokeStyle='#2a0f22';cx.lineWidth=1.5;cx.beginPath();cx.arc(fx,by+2,3,.2,Math.PI-.2);cx.stroke();
+  cx.fillStyle='rgba(255,60,120,.45)';cx.beginPath();cx.arc(fx-9,by+1,2.5,0,7);cx.arc(fx+9,by+1,2.5,0,7);cx.fill();
+  if(F.hasLight&&playerRoom()===R('Boiler Room')){cx.fillStyle='#ffd36e';cx.fillRect(x+d*12-3,by,6,4)}
+}
+
+reset();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
